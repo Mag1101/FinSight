@@ -1,0 +1,11 @@
+fastapi==0.141.1
+uvicorn==0.52.3
+pydantic==2.13.4
+starlette==1.6.0
+anyio==4.14.2
+httpx
+python-dotenv
+aiofiles
+google-genai
+python-multipart
+pdfminer.six
