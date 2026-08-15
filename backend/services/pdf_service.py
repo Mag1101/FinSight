@@ -128,40 +128,66 @@ def chunk_text(text: str) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# Financial term synonyms — broaden keyword matching for common Q&A terms
+# ---------------------------------------------------------------------------
+_FINANCIAL_SYNONYMS: dict[str, list[str]] = {
+    "revenue":     ["revenue", "net sales", "sales", "turnover", "net revenue"],
+    "income":      ["income", "profit", "earnings", "net income", "net profit"],
+    "profit":      ["profit", "income", "earnings", "net income", "net profit"],
+    "earnings":    ["earnings", "profit", "income", "net income", "eps"],
+    "performance": ["performance", "results", "growth", "increase", "decrease"],
+    "debt":        ["debt", "borrowing", "liabilities", "loan", "credit"],
+    "cash":        ["cash", "liquidity", "cash equivalents", "cash flow"],
+    "cost":        ["cost", "expense", "expenditure", "spending"],
+    "margin":      ["margin", "profitability", "gross margin", "operating margin"],
+    "growth":      ["growth", "increase", "rise", "grew", "higher"],
+    "loss":        ["loss", "deficit", "decline", "decrease", "lower"],
+}
+
+
+# ---------------------------------------------------------------------------
 # Chunk Retrieval (simple keyword search — no vector DB needed)
 # ---------------------------------------------------------------------------
 def retrieve_relevant_chunks(
     question: str,
     chunks: list[dict],
-    top_k: int = 4
+    top_k: int = 6,
 ) -> list[dict]:
     """
     Find the most relevant chunks for a question using keyword scoring.
     Simple but reliable: no external dependencies, no API calls, explainable.
 
-    Scoring: count how many question keywords appear in each chunk.
+    Scoring: count how many question keywords (and their financial synonyms)
+    appear in each chunk.
     Returns top_k chunks sorted by relevance score (descending).
     """
-    # Tokenise question into keywords (lowercase, min 3 chars, skip stopwords)
+    # Tokenise question into keywords:
+    #   - lowercase and strip punctuation FIRST, then apply length/stopword filters
     stopwords = {
         "what", "when", "where", "who", "why", "how", "the", "was", "were",
         "did", "does", "has", "have", "had", "are", "is", "and", "for",
         "about", "from", "that", "this", "with", "company", "report",
     }
-    keywords = [
+    raw_keywords = [
         word.lower().strip("?.,'\"")
         for word in question.split()
-        if len(word) >= 3 and word.lower() not in stopwords
     ]
+    # Filter after stripping so "revenue?" → "revenue" passes the length check
+    keywords = [kw for kw in raw_keywords if len(kw) >= 3 and kw not in stopwords]
 
     if not keywords:
-        # Fallback: return first top_k chunks
         return chunks[:top_k]
+
+    # Expand keywords with financial synonyms so "revenue" also matches "net sales"
+    expanded: set[str] = set(keywords)
+    for kw in keywords:
+        if kw in _FINANCIAL_SYNONYMS:
+            expanded.update(_FINANCIAL_SYNONYMS[kw])
 
     scored = []
     for chunk in chunks:
         chunk_lower = chunk["text"].lower()
-        score = sum(1 for kw in keywords if kw in chunk_lower)
+        score = sum(1 for term in expanded if term in chunk_lower)
         scored.append((score, chunk))
 
     # Sort descending by score

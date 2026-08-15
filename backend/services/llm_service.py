@@ -21,7 +21,7 @@ from models.schemas import FinancialMetrics, ResearchSummary
 
 # Module-level client — initialised once via init_gemini()
 _client: genai.Client | None = None
-MODEL = "gemini-2.0-flash"
+MODEL = "gemini-3.6-flash"
 
 
 # ---------------------------------------------------------------------------
@@ -75,7 +75,7 @@ def _generate(prompt: str) -> str:
         contents=prompt,
         config=types.GenerateContentConfig(
             temperature=0.2,
-            max_output_tokens=4096,
+            max_output_tokens=8192,
         ),
     )
     return response.text

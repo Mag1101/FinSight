@@ -43,12 +43,12 @@ async def lifespan(app: FastAPI):
     # Validate Gemini API key is present (will raise clearly if missing)
     llm_service.init_gemini()
 
-    print("✅ FinSight backend started successfully.")
-    print("📄 API docs: http://localhost:8000/docs")
+    print("[OK] FinSight backend started successfully.")
+    print("[DOCS] API docs: http://localhost:8000/docs")
 
     yield  # Application runs here
 
-    print("👋 FinSight backend shutting down.")
+    print("[BYE] FinSight backend shutting down.")
 
 
 # ---------------------------------------------------------------------------
