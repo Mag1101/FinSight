@@ -5,7 +5,6 @@ Uses pdfminer.six (already in .venv).
 """
 
 import io
-import uuid
 from typing import Optional
 
 from pdfminer.high_level import extract_text_to_fp
@@ -24,10 +23,21 @@ CHUNK_OVERLAP_CHARS = 200  # overlap so context isn't cut mid-sentence
 # ---------------------------------------------------------------------------
 # PDF Validation
 # ---------------------------------------------------------------------------
-def validate_pdf(filename: str, content_type: str, file_size_bytes: int) -> None:
+def validate_pdf(
+    filename: str,
+    content_type: str,
+    file_size_bytes: int,
+    pdf_bytes: bytes | None = None,
+) -> None:
     """
     Raises ValueError with a user-friendly message if the file is not a valid PDF.
     Does NOT raise on success.
+
+    Checks (in order):
+      1. File extension must be .pdf
+      2. Content-Type must be application/pdf or application/octet-stream
+      3. File size must be within limit
+      4. File content must start with the PDF magic bytes (%PDF-)
     """
     if not filename.lower().endswith(".pdf"):
         raise ValueError("Only PDF files are accepted. Please upload a .pdf file.")
@@ -40,6 +50,14 @@ def validate_pdf(filename: str, content_type: str, file_size_bytes: int) -> None
         raise ValueError(
             f"File is too large ({file_size_bytes / (1024*1024):.1f} MB). "
             f"Maximum allowed size is {MAX_FILE_SIZE_MB} MB."
+        )
+
+    # Magic byte check — verify the file actually starts with the PDF header.
+    # This catches files renamed to .pdf that are not real PDFs.
+    if pdf_bytes is not None and not pdf_bytes[:5] == b"%PDF-":
+        raise ValueError(
+            "The uploaded file does not appear to be a valid PDF. "
+            "Please upload a genuine PDF document."
         )
 
 

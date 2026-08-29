@@ -62,13 +62,13 @@ export default function UploadSection({ onAnalyze, isLoading }) {
               Click below to analyze, or click here to change file
             </p>
             <label
-              htmlFor="pdf-upload-input"
+              htmlFor="pdf-change-input"
               style={{ cursor: "pointer" }}
               onClick={(e) => e.stopPropagation()}
             >
               <input
                 type="file"
-                id="pdf-upload-input"
+                id="pdf-change-input"
                 accept=".pdf,application/pdf"
                 onChange={handleFileChange}
                 style={{ display: "none" }}

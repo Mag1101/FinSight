@@ -63,16 +63,28 @@ app = FastAPI(
 
 
 # ---------------------------------------------------------------------------
-# CORS — allow the React frontend (running on port 5173 via Vite) to call us
+# CORS — allow the React frontend to call the API.
+#
+# In development: no ALLOWED_ORIGINS env var is needed — the four localhost
+#                 origins below are used as the default.
+# In production:  set ALLOWED_ORIGINS=https://your-app.vercel.app
+#                 (comma-separated if multiple origins are needed)
 # ---------------------------------------------------------------------------
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",  # Vite dev server
-        "http://localhost:3000",  # Alternative React port
+_env_origins = os.environ.get("ALLOWED_ORIGINS", "")
+_cors_origins: list[str] = (
+    [o.strip() for o in _env_origins.split(",") if o.strip()]
+    if _env_origins
+    else [
+        "http://localhost:5173",   # Vite dev server
+        "http://localhost:3000",   # Alternative React port
         "http://127.0.0.1:5173",
         "http://127.0.0.1:3000",
-    ],
+    ]
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

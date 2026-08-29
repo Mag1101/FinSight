@@ -4,7 +4,11 @@
  * This makes it easy to change the base URL or add auth headers later.
  */
 
-const BASE_URL = "http://localhost:8000";
+// Base URL for the FastAPI backend.
+// In development this defaults to localhost:8000 — no config needed.
+// For production builds, set VITE_API_URL in frontend/.env.local:
+//   VITE_API_URL=https://your-backend.railway.app
+const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 /**
  * Upload a PDF and receive the full analysis result.

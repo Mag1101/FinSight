@@ -3,7 +3,7 @@ FinSight — Pydantic schemas for request/response models.
 Defines the data shapes that travel between frontend and backend.
 """
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 
 
@@ -51,8 +51,8 @@ class AnalysisResult(BaseModel):
 # Q&A request / response
 # ---------------------------------------------------------------------------
 class QuestionRequest(BaseModel):
-    document_id: str
-    question: str
+    document_id: str = Field(..., max_length=100)
+    question: str    = Field(..., min_length=1, max_length=2000)
 
 
 class QuestionResponse(BaseModel):

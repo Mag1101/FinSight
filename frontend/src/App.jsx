@@ -27,20 +27,6 @@ export default function App() {
   const [analysis, setAnalysis] = useState(null);
   const [error, setError]       = useState(null);
   const [loadingStep, setLoadingStep] = useState(0);
-  const [stepTimer, setStepTimer]     = useState(null);
-
-  // Cycle through loading steps for user feedback
-  function startLoadingAnimation() {
-    setLoadingStep(0);
-    const timer = setInterval(() => {
-      setLoadingStep((prev) => (prev + 1) % LOADING_STEPS.length);
-    }, 4000);
-    setStepTimer(timer);
-  }
-
-  function stopLoadingAnimation(timer) {
-    if (timer) clearInterval(timer);
-  }
 
   async function handleAnalyze(file) {
     setError(null);

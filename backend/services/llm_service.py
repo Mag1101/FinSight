@@ -2,7 +2,7 @@
 FinSight — LLM Service
 Handles all calls to the Google Gemini API.
 
-Uses the current google-genai SDK (google.genai) with gemini-2.0-flash:
+Uses the current google-genai SDK (google.genai) with gemini-3.6-flash.
   - Free tier: 15 requests/min, 1M tokens/day
   - 1M token context window — entire financial reports fit in one call
   - Fast and reliable for structured output tasks
@@ -16,12 +16,18 @@ import re
 
 from google import genai
 from google.genai import types
+from google.genai.errors import APIError, ClientError, ServerError
 
 from models.schemas import FinancialMetrics, ResearchSummary
 
 # Module-level client — initialised once via init_gemini()
 _client: genai.Client | None = None
 MODEL = "gemini-3.6-flash"
+
+# Maximum characters of document text sent to the summary prompt.
+# Prevents token-limit failures and excessive latency on very large PDFs.
+# (~200 000 chars ≈ 50 000 tokens — well inside the 1M window but a safe cap.)
+SUMMARY_TEXT_LIMIT = 200_000
 
 
 # ---------------------------------------------------------------------------
@@ -68,17 +74,44 @@ def _extract_json(text: str) -> dict:
 
 
 def _generate(prompt: str) -> str:
-    """Send a prompt to Gemini and return the text response."""
+    """
+    Send a prompt to Gemini and return the text response.
+
+    Translates google-genai API errors into RuntimeErrors with clear,
+    user-friendly messages so callers don't need to import SDK error types.
+    """
     client = _get_client()
-    response = client.models.generate_content(
-        model=MODEL,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            temperature=0.2,
-            max_output_tokens=8192,
-        ),
-    )
-    return response.text
+    try:
+        response = client.models.generate_content(
+            model=MODEL,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                temperature=0.2,
+                max_output_tokens=8192,
+            ),
+        )
+        return response.text
+    except ClientError as e:
+        # 4xx errors — includes 429 (quota/rate-limit) and 400 (invalid request)
+        if getattr(e, "code", None) == 429 or "429" in str(e):
+            raise RuntimeError(
+                "Gemini API rate limit reached. "
+                "Please wait a moment and try again."
+            ) from e
+        raise RuntimeError(
+            f"Gemini API rejected the request (client error): {e.message or str(e)}"
+        ) from e
+    except ServerError as e:
+        # 5xx errors — transient Gemini service issues
+        raise RuntimeError(
+            "The Gemini API is temporarily unavailable. "
+            "Please try again in a few seconds."
+        ) from e
+    except APIError as e:
+        # Catch-all for any other SDK API error
+        raise RuntimeError(
+            f"Gemini API error: {e.message or str(e)}"
+        ) from e
 
 
 # ---------------------------------------------------------------------------
@@ -167,10 +200,20 @@ def generate_research_summary(document_text: str, company_name: str) -> Research
     """
     Generate a structured 8-section AI research summary based on the uploaded document.
 
-    The entire document text is passed thanks to Gemini's 1M token context.
-    This avoids chunking complexity while ensuring comprehensive analysis.
+    Text is capped at SUMMARY_TEXT_LIMIT characters to prevent token-limit
+    failures and excessive latency on very large PDFs while still covering
+    the vast majority of standard annual reports.
     """
-    prompt = f"""You are a professional financial analyst writing a structured research report for {company_name}.
+    # Cap text to avoid token-limit failures on very large PDFs.
+    text_for_summary = document_text[:SUMMARY_TEXT_LIMIT]
+    truncated = len(document_text) > SUMMARY_TEXT_LIMIT
+    truncation_note = (
+        f" (Note: document text was truncated to {SUMMARY_TEXT_LIMIT:,} characters "
+        "for this analysis. Very large sections near the end may not be reflected.)"
+        if truncated else ""
+    )
+
+    prompt = f"""You are a professional financial analyst writing a structured research report for {company_name}.{truncation_note}
 
 Analyze the following financial report and generate a structured summary.
 
@@ -206,7 +249,7 @@ Respond ONLY with valid JSON in this exact format (no explanation, no markdown f
 
 Financial report text:
 ---
-{document_text}
+{text_for_summary}
 ---"""
 
     data = _extract_json(_generate(prompt))

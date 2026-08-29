@@ -49,6 +49,7 @@ async def analyze_document(file: UploadFile = File(...)):
             filename=file.filename or "",
             content_type=file.content_type or "",
             file_size_bytes=len(pdf_bytes),
+            pdf_bytes=pdf_bytes,
         )
     except ValueError as e:
         raise HTTPException(
